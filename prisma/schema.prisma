@@ -8,7 +8,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Enumeração para facilitar o controle de acesso e protocolos
 enum Role {
   ADMIN
   USER
@@ -21,34 +20,69 @@ enum Protocol {
   BLUETOOTH
 }
 
+enum AlertType {
+  HIGH_TEMPERATURE
+  LOW_HUMIDITY
+  RAIN_FORECAST
+  HEAVY_RAIN
+}
+
 model User {
   id               String   @id @default(auto()) @map("_id") @db.ObjectId
   email            String   @unique
   password         String
   role             Role     @default(VISITOR)
-  isEmailVerified  Boolean  @default(false) // Novo: Controle de ativação
-  verificationCode String?  // Novo: Código OTP temporário
+  isEmailVerified  Boolean  @default(false)
+  verificationCode String?
   parentId         String?  @db.ObjectId
-  devices       Device[] // Dispositivos associados
-  logs          Log[]
+  devices          Device[]
+  logs             Log[]
 }
 
 model Device {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  protocol  Protocol
+  status    Boolean  @default(false)
+  ownerId   String   @db.ObjectId
+  city      String   @default("São Paulo")
+  latitude  Float?
+  longitude Float?
+  owner     User     @relation(fields: [ownerId], references: [id])
+  logs      Log[]
+  readings  SensorReading[]
+  alerts    Alert[]
+}
+
+model SensorReading {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  protocol    Protocol
-  status      Boolean  @default(false) // true = Ligado, false = Desligado
-  ownerId     String   @db.ObjectId
-  owner       User     @relation(fields: [ownerId], references: [id])
-  logs        Log[]
+  deviceId    String   @db.ObjectId
+  device      Device   @relation(fields: [deviceId], references: [id])
+  temperature Float
+  humidity    Float
+  rainfall    Float
+  windSpeed   Float?
+  timestamp   DateTime @default(now())
+}
+
+model Alert {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  type      AlertType
+  message   String
+  value     Float
+  threshold Float
+  deviceId  String    @db.ObjectId
+  device    Device    @relation(fields: [deviceId], references: [id])
+  resolved  Boolean   @default(false)
+  createdAt DateTime  @default(now())
 }
 
 model Log {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  action      String   // Ex: "Ligou o dispositivo", "Criou rotina"
-  timestamp   DateTime @default(now())
-  deviceId    String?  @db.ObjectId
-  device      Device?  @relation(fields: [deviceId], references: [id])
-  userId      String   @db.ObjectId
-  user        User     @relation(fields: [userId], references: [id])
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  action    String
+  timestamp DateTime @default(now())
+  deviceId  String?  @db.ObjectId
+  device    Device?  @relation(fields: [deviceId], references: [id])
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
 }
